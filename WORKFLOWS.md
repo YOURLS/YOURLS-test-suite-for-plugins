@@ -135,4 +135,94 @@ What it does :
 * Updates `.github/.latest-yourls-release` if there's a new release
 * Opens a new issue if there's a new release, as a reminder to check things
 
+# (Optional) Run end-to-end browser tests
+
+If you've adopted the [end-to-end harness](E2E.md), drop this workflow at
+`.github/workflows/e2e.yml` to run it on every push and pull request:
+
+```yml
+name: E2E
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  e2e:
+    name: Playwright E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    env:
+      # Customise these two for your plugin.
+      PLUGIN_SLUG: my-plugin
+      PLUGIN_NAME: "My Plugin"
+
+    steps:
+      - name: Checkout plugin
+        uses: actions/checkout@v4
+
+      - name: Checkout test suite
+        uses: actions/checkout@v4
+        with:
+          repository: YOURLS/YOURLS-test-suite-for-plugins
+          path: test-suite
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Playwright
+        working-directory: test-suite/src/e2e
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Start YOURLS stack
+        env:
+          PLUGIN_PATH: ${{ github.workspace }}
+        run: |
+          docker compose -f test-suite/src/e2e/docker-compose.yml up -d
+
+      - name: Wait for YOURLS to respond
+        shell: bash
+        run: |
+          set +e
+          for i in $(seq 1 90); do
+            code=$(curl -s -4 -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/admin/install.php)
+            case "${code:-000}" in
+              200|302|503)
+                echo "YOURLS responded with HTTP $code after $i attempts"
+                exit 0
+                ;;
+            esac
+            sleep 2
+          done
+          echo "::error::YOURLS did not become ready in time"
+          docker compose -f test-suite/src/e2e/docker-compose.yml logs
+          exit 1
+
+      - name: Run Playwright tests
+        env:
+          PLUGIN_E2E_DIR: ${{ github.workspace }}/tests/e2e
+        run: |
+          npx playwright test --config=test-suite/src/e2e/playwright.config.ts
+
+      - name: Upload Playwright report on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: test-suite/src/e2e/playwright-report/
+          retention-days: 14
+
+      - name: Tear down stack
+        if: always()
+        run: docker compose -f test-suite/src/e2e/docker-compose.yml down -v
+```
+
 Happy automating !

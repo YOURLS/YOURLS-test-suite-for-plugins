@@ -9,6 +9,11 @@ The **YOURLS test suite for plugins** is a tool to test YOURLS plugins with stan
 
 This tool assumes basic knowledge of command line tools and of the [PHPUnit](https://phpunit.de/ "PHPUnit") framework.
 
+It also ships an **optional Playwright-based end-to-end harness** for plugin
+authors who want to exercise their plugin against a real YOURLS install in
+Docker — see [E2E.md](E2E.md). The e2e suite is opt-in: nothing in step 1-3
+below depends on it.
+
 ## Usage
 
 0. **Have a plugin with tests**  
@@ -54,6 +59,11 @@ This tool assumes basic knowledge of command line tools and of the [PHPUnit](htt
 4. **Automate tests**  
    On a Github repository, set up Github actions to automatically run tests when your plugin code changes, or when there's a
    new version of YOURLS available. See the [workflows](WORKFLOWS.md) guide.
+
+5. **(Optional) Add browser-level coverage**  
+   For tests that exercise the YOURLS admin UI, the public front, and the
+   plugin's effect on real HTTP responses, see the
+   [end-to-end test guide](E2E.md).
 
 ## License
 
