@@ -1,0 +1,57 @@
+# Docker compose stack used by the Playwright e2e suite.
+#
+# Plugin-specific knobs come from environment variables:
+#
+#   PLUGIN_PATH   absolute path to the plugin folder on the host
+#                 (mounted into /var/www/html/user/plugins/<PLUGIN_SLUG>)
+#   PLUGIN_SLUG   plugin folder name as YOURLS expects it
+#   PHP_VERSION   PHP version baked into the YOURLS image (default: 8.4)
+#   YOURLS_VERSION  YOURLS tag to install (default: 1.10.2)
+#
+# A plugin can either copy this file into its own tests/ directory or run
+# `docker compose -f test-suite/src/e2e/docker-compose.yml up -d` directly
+# from the plugin root.
+
+services:
+  db:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: yourls
+      MARIADB_USER: yourls
+      MARIADB_PASSWORD: yourlspass
+      MARIADB_ROOT_PASSWORD: rootpass
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h localhost -u root -prootpass --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  yourls:
+    build:
+      context: ./yourls-image
+      args:
+        PHP_VERSION: ${PHP_VERSION:-8.4}
+        YOURLS_VERSION: ${YOURLS_VERSION:-1.10.2}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:80"
+    environment:
+      YOURLS_DB_HOST: db
+      YOURLS_DB_USER: yourls
+      YOURLS_DB_PASS: yourlspass
+      YOURLS_DB_NAME: yourls
+      YOURLS_SITE: http://127.0.0.1:8080
+      YOURLS_USER: admin
+      YOURLS_PASS: admin
+      YOURLS_PRIVATE: "false"
+    volumes:
+      # ${PLUGIN_PATH} must point at the plugin source on the host. The
+      # mount target uses ${PLUGIN_SLUG} so YOURLS sees the plugin under
+      # the slug it expects (folder name == plugin slug for activation
+      # links to resolve).
+      - "${PLUGIN_PATH:?set PLUGIN_PATH to the plugin source on host}:/var/www/html/user/plugins/${PLUGIN_SLUG:?set PLUGIN_SLUG to the plugin folder name}"
