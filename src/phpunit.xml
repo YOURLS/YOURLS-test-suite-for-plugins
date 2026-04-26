@@ -1,34 +1,62 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<phpunit colors="true" bootstrap="./bootstrap.php" >
+<!--
+    Compatible with PHPUnit 9, 10, 11 and 12.
+    The <source> element is honoured by PHPUnit 10+ for code coverage; the
+    deprecated <coverage><include> form is kept for older PHPUnit 9 runs.
+    Both blocks point at the same files so a single config works everywhere.
+-->
+<phpunit
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    bootstrap="./bootstrap.php"
+    colors="true"
+    failOnWarning="false"
+    failOnRisky="false">
+
     <testsuites>
-        <!-- Testsuite: We're looking for test-*php in <plugindir>/tests -->
+        <!-- Discovery: legacy `test-*.php` files AND modern PSR-4 `*Test.php`
+             files in <plugindir>/tests are picked up. -->
         <testsuite name="Plugin Tests">
             <directory prefix="test-" suffix=".php">../../tests</directory>
+            <directory suffix="Test.php">../../tests</directory>
         </testsuite>
     </testsuites>
-    <coverage>
-        <!-- Code coverage if available: all php file in <plugindir> except tests -->
+
+    <!-- PHPUnit 10+ source declaration -->
+    <source>
         <include>
             <directory suffix=".php">../../</directory>
         </include>
         <exclude>
             <directory suffix=".php">../../tests</directory>
-            <directory suffix=".php">../../YOURLS-test-suite</directory>
+            <directory suffix=".php">../../test-suite</directory>
+            <directory suffix=".php">../../YOURLS</directory>
+        </exclude>
+    </source>
+
+    <!-- PHPUnit 9 coverage declaration (ignored by 10+) -->
+    <coverage>
+        <include>
+            <directory suffix=".php">../../</directory>
+        </include>
+        <exclude>
+            <directory suffix=".php">../../tests</directory>
+            <directory suffix=".php">../../test-suite</directory>
+            <directory suffix=".php">../../YOURLS</directory>
         </exclude>
     </coverage>
+
     <php>
         <!-- Environment needed by YOURLS test suite itself -->
-        <!-- Constants -->
-        <const name="PHPUNIT_TESTSUITE" value="true" />
+        <const name="PHPUNIT_TESTSUITE" value="true"/>
         <!-- Login -->
         <request name="username" value="yourls"/>
         <request name="password" value="secret-ci-test"/>
         <!-- Install -->
-        <server name="SERVER_SOFTWARE" value="TRAVIS APACHE"/>
+        <server name="SERVER_SOFTWARE" value="GITHUB_ACTIONS"/>
         <!-- Stats data -->
-        <server name="HTTP_USER_AGENT" value="Travis-CI (PHPUnit\3.7)"/>
-        <server name="HTTP_HOST" value="travis.com"/>
+        <server name="HTTP_USER_AGENT" value="GitHub Actions PHPUnit"/>
+        <server name="HTTP_HOST" value="ci.example.com"/>
         <server name="HTTP_CLIENT_IP" value="10.10.10.1"/>
         <!-- API -->
         <request name="format" value="simple"/>

@@ -1,5 +1,5 @@
 
-# Setting up Github workflows
+# Setting up GitHub workflows
 
 How to automate all the things : run tests every time
 * you commit new code,
@@ -14,74 +14,123 @@ In your plugin repository, create and commit `.github/workflows/tests.yml` with 
 name: Tests
 
 on:
-  # Allow manual trigger of the workflow
   workflow_dispatch:
-  # Run on every push and pull request on `master`
   push:
+    branches: [main, master]
   pull_request:
-    branches: [ master ]
+    branches: [main, master]
 
 jobs:
   test:
-    name: PHP
+    name: PHP ${{ matrix.php }}
     runs-on: ubuntu-latest
 
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.0', '8.1']
-        phpunit: ['latest']
+        # PHPUnit pinning: each PHP version is paired with the highest PHPUnit
+        # release that still supports it (PHPUnit 10+ requires PHP 8.1+,
+        # PHPUnit 11+ requires 8.2+, PHPUnit 12+ requires 8.3+).
         include:
           - php: '7.4'
-            phpunit: '8.5.13'
+            phpunit: '9'
+          - php: '8.0'
+            phpunit: '9'
+          - php: '8.1'
+            phpunit: '10'
+          - php: '8.2'
+            phpunit: '11'
+          - php: '8.3'
+            phpunit: '12'
+          - php: '8.4'
+            phpunit: '12'
+          - php: '8.5'
+            phpunit: '12'
 
     services:
       mysql:
-        image: mariadb
+        image: mariadb:11
         ports:
           - 3306:3306
         env:
-          MYSQL_ALLOW_EMPTY_PASSWORD: yes
-        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: 'true'
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
-      - name: Use PHP ${{ matrix.php }}
+      - name: Set up PHP ${{ matrix.php }}
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: mbstring, curl, zip, dom, simplexml, intl, pdo_mysql
-          tools: phpunit:${{ matrix.phpunit }}
+          extensions: mbstring, curl, zip, dom, simplexml, intl, pdo_mysql, mysqli
+          tools: composer:v2, phpunit:${{ matrix.phpunit }}
+
+      - name: Wait for MariaDB
+        run: |
+          for i in $(seq 1 30); do
+            if mysqladmin ping -h 127.0.0.1 --protocol=tcp --silent 2>/dev/null; then
+              echo "MariaDB is up."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::MariaDB never became reachable"
+          exit 1
 
       - name: Install the YOURLS test suite for plugins
+        # The 5th argument pins the YOURLS version. Use a release tag (e.g.
+        # `1.10.2`) for stability or `master` to track upstream.
         run: |
           git clone --depth 1 https://github.com/YOURLS/YOURLS-test-suite-for-plugins test-suite
-          bash test-suite/src/install-test-suite.sh yourls_tests root '' 127.0.0.1
-
-      - name: Check files
-        run: |
-          echo "Working directory: $(pwd)"
-          ls -la
+          bash test-suite/src/install-test-suite.sh yourls_tests root '' 127.0.0.1 1.10.2
 
       - name: Run the tests
         run: phpunit -c ./test-suite/src/phpunit.xml
-        
 ```
 
 This workflow will run every time a commit or a pull request is made ; you can also run it manually.
 
 What it does :
-* install PHP and the needed dependencies
-* run multiple jobs against PHP `7.4`, `8.0` and `8.1` (YOURLS requirements at the time of writing)
-* install and run the YOURLS test suite for plugins
+* Installs PHP and the needed extensions for each version in the matrix.
+* Runs the tests against PHP 7.4 → 8.5 in parallel jobs (`fail-fast: false` so
+  one PHP version going red doesn't cancel the others).
+* Pins each job to the highest PHPUnit release that still supports its PHP
+  version, so PHPUnit upstream churn doesn't break older PHP runners.
+* Installs YOURLS (default: `1.10.2`) into a temporary directory and runs
+  your plugin's PHPUnit suite against it.
+
+> :information_source:  Drop any rows from the matrix you don't want to support.
+> The minimum YOURLS 1.10 baseline is PHP 7.4, so 7.4 is the floor here.
+
+# Using Composer instead of a global PHPUnit
+
+If you prefer to keep your dependencies in `composer.json` instead of relying
+on the GitHub-Actions-supplied `phpunit:` tool, the test suite ships a
+`composer.json` so you can simply `require --dev` it:
+
+```bash
+composer require --dev \
+    "yourls/test-suite-for-plugins:dev-main" \
+    --prefer-source
+```
+
+Then run PHPUnit from your project's vendor directory:
+
+```bash
+vendor/bin/phpunit -c ./test-suite/src/phpunit.xml
+```
 
 # Automatically check if there's a new YOURLS release
 
 Maybe your plugin is fine as-is and you won't update it for years. But maybe a future YOURLS version will change something and break it ? Here's how to find out.
 
 Create and commit two files :
-* An empty `.github/.latest-yourls-release`, that will contain the latest [YOURLS release](https://github.com/YOURLS/YOURLS/releases), eg `1.8.2`
+* An empty `.github/.latest-yourls-release`, that will contain the latest [YOURLS release](https://github.com/YOURLS/YOURLS/releases), eg `1.10.2`
 * A workflow named `.github/workflows/check-yourls-release.yml` with the following code :
 
 ```yml
@@ -98,15 +147,14 @@ jobs:
   get-version:
     runs-on: ubuntu-latest
     steps:
-
       - name: Checkout code
-        uses: actions/checkout@v3
-        
+        uses: actions/checkout@v4
+
       - name: Fetch release version
         run: |
           curl -sL https://api.github.com/repos/yourls/yourls/releases/latest | \
           jq -r ".tag_name" > .github/.latest-yourls-release
-          
+
       - name: Commit and push if change
         id: commit-if-new
         run: |
@@ -114,20 +162,18 @@ jobs:
           git config user.name "github-actions"
           git config user.email "github-actions@github.com"
           git add -A
-          git commit -m "New YOURLS release" && echo "::set-output name=NEWVERSION::new"
-          git push
-          
+          if git commit -m "New YOURLS release" ; then
+            echo "NEWVERSION=new" >> "$GITHUB_OUTPUT"
+            git push
+          fi
+
       - name: Create Issue on new release
         if: steps.commit-if-new.outputs.NEWVERSION == 'new'
-        uses: mrdoodles/open-issue@v1.0.0
+        uses: peter-evans/create-issue-from-file@v5
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           title: New YOURLS release !
-          body: |
-            There is a new YOURLS release available: https://github.com/YOURLS/YOURLS/releases
-
-            Please check if your plugin is compatible with this release !
-            
+          content-filepath: .github/.latest-yourls-release
 ```
 
 What it does :

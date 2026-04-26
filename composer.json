@@ -1,0 +1,29 @@
+{
+    "name": "yourls/test-suite-for-plugins",
+    "description": "PHPUnit-based test harness for YOURLS plugins.",
+    "type": "library",
+    "license": "MIT",
+    "homepage": "https://github.com/YOURLS/YOURLS-test-suite-for-plugins",
+    "keywords": [
+        "yourls",
+        "testing",
+        "phpunit",
+        "plugin"
+    ],
+    "support": {
+        "issues": "https://github.com/YOURLS/YOURLS-test-suite-for-plugins/issues",
+        "source": "https://github.com/YOURLS/YOURLS-test-suite-for-plugins"
+    },
+    "require": {
+        "php": ">=7.4"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^9.6 || ^10.5 || ^11.5 || ^12.0"
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "composer/package-versions-deprecated": true
+        }
+    }
+}

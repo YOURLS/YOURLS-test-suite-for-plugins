@@ -3,6 +3,12 @@ Thumbs.db
 Desktop.ini
 .DS_Store
 .idea
+.vscode
+
+# Composer
+/vendor/
+composer.lock
 
 # Tests
 .phpunit.result.cache
+.phpunit.cache/

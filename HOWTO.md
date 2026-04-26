@@ -208,7 +208,7 @@ YOURLS installed, starting PHPUnit
 
 Plugin Loaded : Don't Track Admins by dgw (dont-track-admins/plugin.php)
 
-PHPUnit 9.5.2 by Sebastian Bergmann and contributors.
+PHPUnit 11.5.0 by Sebastian Bergmann and contributors.
 
 ...                                                                 3 / 3 (100%)
 
@@ -216,6 +216,8 @@ Time: 00:00.008, Memory: 22.00 MB
 
 OK (3 tests, 6 assertions)
 ```
+
+> :information_source:  PHPUnit 10 introduced strict PSR-4 class-name discovery — a file named `test-something.php` containing class `SomethingTest` is rejected by PHPUnit 10+. The bundled `src/phpunit.xml` accepts both `test-*.php` (legacy) and `*Test.php` (PSR-4) so older test files keep running. If you start a new plugin from scratch, prefer the PSR-4 form.
 
 Hurray  :sparkles: :pizza: :clinking_glasses: :1st_place_medal: :tada: :-)
 
